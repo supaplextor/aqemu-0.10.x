@@ -6307,7 +6307,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 					// -net nic[,vlan=n][,macaddr=mac][,model=type][,name=str][,addr=str][,vectors=v]
                     case VM::Net_Mode_Native_NIC:
 						nic_str += "nic";
-						u_vlan = u_macaddr = u_model = u_addr = u_vectors = true;
+						u_macaddr = u_model = u_addr = u_vectors = true;
 						break;
 						
 					// -net user[,vlan=n][,name=str][,net=addr[/mask]][,host=addr][,restrict=y|n]
@@ -6586,7 +6586,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 			for( int nc = 0; nc < Network_Cards.count(); nc++ )
 			{
 				Args << "-net";
-				QString nic_str = "nic,vlan=" + QString::number( Network_Cards[nc].Get_VLAN() );
+				QString nic_str = "nic";
 				
 				if( ! Network_Cards[nc].Get_MAC_Address().isEmpty() ) // Use MAC?
 					nic_str += ",macaddr=" + Network_Cards[nc].Get_MAC_Address();
