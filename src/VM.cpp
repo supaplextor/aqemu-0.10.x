@@ -6911,12 +6911,32 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 	}
 	
 	// USB
-	if( ! System_Info::Update_Host_USB() ) // check USB support
+	const bool arm_virt = (Computer_Type == "qemu-system-aarch64" || Computer_Type == "qemu-system-arm") &&
+		(Machine_Type == "virt" || Machine_Type.startsWith("virt-"));
+	bool has_host_usb = false;
+	bool has_keyboard = false;
+	bool has_pointer = false;
+	for( int ux = 0; ux < USB_Ports.count(); ++ux )
 	{
-		AQDebug( "QStringList Virtual_Machine::Build_QEMU_Args()",
-				 "No USB Support in This System!" );
+		if( USB_Ports[ux].Get_Use_Host_Device() )
+			has_host_usb = true;
+		else
+		{
+			bool k, m, t, wt, b;
+			USB_Ports[ux].Get_USB_QEMU_Devices( k, m, t, wt, b );
+			has_keyboard |= k;
+			has_pointer |= m || t || wt;
+		}
 	}
-	else
+
+	if( arm_virt )
+	{
+		Args << "-device" << "qemu-xhci,id=aqemu-input";
+		if( ! has_keyboard ) Args << "-device" << "usb-kbd,bus=aqemu-input.0";
+		if( ! has_pointer ) Args << "-device" << "usb-tablet,bus=aqemu-input.0";
+	}
+
+	const bool host_usb_available = has_host_usb && System_Info::Update_Host_USB();
 	{
 		if( USB_Ports.count() > 0 )
 		{
@@ -6925,13 +6945,17 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 			
 			Args << "-usb";
 			
-			QList<VM_USB> all_usb = System_Info::Get_All_Host_USB();
+			QList<VM_USB> all_usb;
+			if( host_usb_available )
+				all_usb = System_Info::Get_All_Host_USB();
 			
 			// Add usb
 			for( int ux = 0; ux < USB_Ports.count(); ux++ )
 			{
 				if( USB_Ports[ux].Get_Use_Host_Device() )
 				{
+					if( ! host_usb_available ) continue;
+
 					// Compare VM USB device and Host USB Device
 					// Find device by Vendor and Product ID's
 					bool usb_cmpr = false;
@@ -7018,7 +7042,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 						}
 						else // USB 1.1
 						{
-							usbControllerID = "usb.0";
+							usbControllerID = arm_virt ? "aqemu-input.0" : "usb.0";
 						}
 						
 						
@@ -7056,7 +7080,12 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 					usb_k = usb_m = usb_t = usb_wt = usb_b = false;
 					USB_Ports[ux].Get_USB_QEMU_Devices( usb_k, usb_m, usb_t, usb_wt, usb_b );
 					
-					if( usb_k ) Args << "-usbdevice" << "keyboard";
+					if( arm_virt && usb_k ) Args << "-device" << "usb-kbd,bus=aqemu-input.0";
+					else if( arm_virt && usb_m ) Args << "-device" << "usb-mouse,bus=aqemu-input.0";
+					else if( arm_virt && usb_t ) Args << "-device" << "usb-tablet,bus=aqemu-input.0";
+					else if( arm_virt && usb_wt ) Args << "-device" << "usb-wacom-tablet,bus=aqemu-input.0";
+					else if( arm_virt && usb_b ) Args << "-device" << "usb-braille,bus=aqemu-input.0";
+					else if( usb_k ) Args << "-usbdevice" << "keyboard";
 					else if( usb_m ) Args << "-usbdevice" << "mouse";
 					else if( usb_t ) Args << "-usbdevice" << "tablet";
 					else if( usb_wt ) Args << "-usbdevice" << "wacom-tablet";

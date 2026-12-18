@@ -41,3 +41,5 @@ AQEMU support is currently based on a fixed list of `qemu-system-*` binaries (no
 | `qemu-system-xtensaeb` | Yes | No |
 
 \* `Native-host tag support` indicates whether AQEMU’s `Is_Native_Computer_Type` logic can mark the architecture as host-native on matching CPU architecture.
+
+For ARM and AArch64 `virt` machines, AQEMU adds an xHCI controller and, unless already configured as emulated USB devices, a USB keyboard and tablet. These provide input for firmware and guests that do not have PC-style input devices. Select an emulated USB mouse or tablet in the VM's USB settings to use it instead of the default tablet.
