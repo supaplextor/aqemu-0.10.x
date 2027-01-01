@@ -6283,6 +6283,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 	}
 	else
 	{
+		const int network_args_start = Args.count();
         if( Use_Native_Network() )
 		{
 			for( int nc = 0; nc < Network_Cards_Nativ.count(); nc++ )
@@ -6307,7 +6308,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 					// -net nic[,vlan=n][,macaddr=mac][,model=type][,name=str][,addr=str][,vectors=v]
                     case VM::Net_Mode_Native_NIC:
 						nic_str += "nic";
-						u_macaddr = u_model = u_addr = u_vectors = true;
+						u_vlan = u_macaddr = u_model = u_addr = u_vectors = true;
 						break;
 						
 					// -net user[,vlan=n][,name=str][,net=addr[/mask]][,host=addr][,restrict=y|n]
@@ -6586,7 +6587,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 			for( int nc = 0; nc < Network_Cards.count(); nc++ )
 			{
 				Args << "-net";
-				QString nic_str = "nic";
+				QString nic_str = "nic,vlan=" + QString::number( Network_Cards[nc].Get_VLAN() );
 				
 				if( ! Network_Cards[nc].Get_MAC_Address().isEmpty() ) // Use MAC?
 					nic_str += ",macaddr=" + Network_Cards[nc].Get_MAC_Address();
@@ -6701,6 +6702,41 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 						break;
 				}
 			}
+		}
+
+		// Modern QEMU uses hub ports instead of the legacy -net vlan option.
+		const int network_args_end = Args.count();
+		for( int i = network_args_start; i + 1 < network_args_end; i += 2 )
+		{
+			if( Args[i] != "-net" )
+				continue;
+
+			QString &net = Args[i + 1];
+			const int vlan_pos = net.indexOf( ",vlan=" );
+			if( vlan_pos < 0 || net.left( vlan_pos ).contains( ',' ) )
+				continue;
+
+			const int value_pos = vlan_pos + 6;
+			int value_end = net.indexOf( ',', value_pos );
+			if( value_end < 0 )
+				value_end = net.length();
+			const int vlan = net.mid( value_pos, value_end - value_pos ).toInt();
+			net.remove( vlan_pos, value_end - vlan_pos );
+			if( vlan == 0 )
+				continue;
+
+			const QString port_id = QString( "aqemu_vlan_port_%1" ).arg( i );
+			QString hubport = "hubport,id=" + port_id + ",hubid=" + QString::number( vlan );
+			if( net == "nic" || net.startsWith( "nic," ) )
+				net += ",netdev=" + port_id;
+			else
+			{
+				const QString backend_id = QString( "aqemu_vlan_backend_%1" ).arg( i );
+				Args[i] = "-netdev";
+				net += ",id=" + backend_id;
+				hubport += ",netdev=" + backend_id;
+			}
+			Args << "-netdev" << hubport;
 		}
 		
 		// Network Tab. Redirections
