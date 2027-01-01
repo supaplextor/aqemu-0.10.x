@@ -6275,6 +6275,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 	}
 	
 	// Network Cards
+	bool has_legacy_nic_on_hub0 = false;
     if( (Use_Native_Network() == false && Network_Cards.count() < 1) ||
         (Use_Native_Network() == true  && Network_Cards_Nativ.count() < 1) ||
 		Use_Network == false )
@@ -6307,7 +6308,9 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 					// -net nic[,vlan=n][,macaddr=mac][,model=type][,name=str][,addr=str][,vectors=v]
                     case VM::Net_Mode_Native_NIC:
 						nic_str += "nic";
-						u_macaddr = u_model = u_addr = u_vectors = true;
+						u_vlan = u_macaddr = u_model = u_addr = u_vectors = true;
+						if( !Network_Cards_Nativ[nc].Use_VLAN() || Network_Cards_Nativ[nc].Get_VLAN() == 0 )
+							has_legacy_nic_on_hub0 = true;
 						break;
 						
 					// -net user[,vlan=n][,name=str][,net=addr[/mask]][,host=addr][,restrict=y|n]
@@ -6587,6 +6590,10 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 			{
 				Args << "-net";
 				QString nic_str = "nic";
+				if( Network_Cards[nc].Get_VLAN() != 0 )
+					nic_str += ",vlan=" + QString::number( Network_Cards[nc].Get_VLAN() );
+				if( Network_Cards[nc].Get_VLAN() == 0 )
+					has_legacy_nic_on_hub0 = true;
 				
 				if( ! Network_Cards[nc].Get_MAC_Address().isEmpty() ) // Use MAC?
 					nic_str += ",macaddr=" + Network_Cards[nc].Get_MAC_Address();
@@ -6704,7 +6711,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 		}
 		
 		// Network Tab. Redirections
-		if( Use_Redirections )
+		if( Use_Redirections && has_legacy_nic_on_hub0 )
 		{
 			QString redir_str = "";
 			Args << "-net";
@@ -6736,8 +6743,9 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 		}
 	}
 	
+	// Global user backends attach to legacy hub 0, not to -netdev devices.
 	// TFTP Prefix
-	if( ! TFTP_Prefix.isEmpty() )
+	if( has_legacy_nic_on_hub0 && ! TFTP_Prefix.isEmpty() )
 	{
 		if( Build_QEMU_Args_for_Script_Mode )
 			Args << "-net" << "user,tftp=" + QString("\"") + TFTP_Prefix + "\"";
@@ -6746,7 +6754,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 	}
 	
 	// SMB Dir
-	if( ! SMB_Directory.isEmpty() )
+	if( has_legacy_nic_on_hub0 && ! SMB_Directory.isEmpty() )
 	{
 		if( Build_QEMU_Args_for_Script_Mode )
 			Args << "-net" << "user,smb=" + QString("\"") + SMB_Directory + "\"";
