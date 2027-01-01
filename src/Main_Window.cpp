@@ -360,6 +360,7 @@ void Main_Window::init_dbus()
         fprintf(stderr, "Cannot connect to the D-Bus session bus.\n"
                 "To start it, run:\n"
                 "\teval `dbus-launch --auto-syntax`\n");
+        return;
     }
 
     if (!QDBusConnection::sessionBus().registerService("org.aqemu.main_window")) {
@@ -391,7 +392,9 @@ Main_Window::~Main_Window()
     delete Media_Settings_Widget;
     delete SMP_Settings;
 
-    QDBusConnection::sessionBus().unregisterService("org.aqemu.main_window");
+    if (QDBusConnection::sessionBus().isConnected()) {
+        QDBusConnection::sessionBus().unregisterService("org.aqemu.main_window");
+    }
 }
 
 void Main_Window::VM_State_Changed(const QString &vm, int state)
