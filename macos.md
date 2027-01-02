@@ -18,12 +18,13 @@ Install Xcode Command Line Tools (required for the C++ compiler):
 xcode-select --install
 ```
 
-## Intel and Apple Silicon Macs
+## Intel and Apple M-series Macs
 
-The commands in this document work for both Intel (`x86_64`) and Apple Silicon
-(`arm64`) Macs when building AQEMU natively on the same machine architecture.
-Homebrew chooses different default prefixes on each platform, but the use of
-`brew --prefix` in the examples keeps the commands portable.
+The commands in this document work for both Intel (`x86_64`) and Apple silicon
+M-series Macs (`arm64`, including M1 and later) when building AQEMU natively on
+the machine's architecture. To check the architecture of the current shell, run
+`uname -m`. Homebrew chooses different default prefixes on each platform, but
+the use of `brew --prefix` in the examples keeps the commands portable.
 
 - Intel Homebrew prefix: `/usr/local`
 - Apple Silicon Homebrew prefix: `/opt/homebrew`
